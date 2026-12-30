@@ -29,7 +29,8 @@ Tested on Ubuntu 24.04 (x86_64) with Caddy 2.11.9 and caddy-dns/desec v1.1.1.
    - `A` record `cloud` → the computer's home address (for example `192.168.1.50`)
    - `CNAME` record `_acme-challenge.cloud` → `_acme-challenge.acme.example.com.`
 3. A fixed address for the computer in your router (DHCP reservation).
-4. Ansible on the computer: `sudo apt install -y pipx git && pipx install --include-deps ansible`, then open a new terminal.
+4. Ansible on the computer: `sudo apt install -y git pipx && pipx ensurepath`, open a new terminal, then
+   `pipx install --include-deps ansible`.
 
 ## Run
 ```bash
