@@ -1,0 +1,10 @@
+---
+# The Nextcloud laptop at home. Ansible runs on the laptop itself (connection: local);
+# run it on the computer that will host Nextcloud.
+all:
+  children:
+    nextcloud_home:
+      hosts:
+        nextcloud-laptop:
+          ansible_connection: local
+          ansible_python_interpreter: /usr/bin/python3

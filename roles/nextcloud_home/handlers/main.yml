@@ -1,0 +1,6 @@
+---
+# Caddy reads the Caddyfile from a mounted directory, so a reload sees the new file.
+- name: Reload caddy
+  ansible.builtin.command: docker exec caddy caddy reload --config /etc/caddy/Caddyfile
+  changed_when: true
+  failed_when: false

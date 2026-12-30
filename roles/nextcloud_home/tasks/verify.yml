@@ -1,0 +1,39 @@
+---
+# Checks the real certificate and the whole chain (Caddy -> AIO interface) on the laptop itself.
+# --resolve: works before the DNS record exists. The first certificate takes 4-6 minutes
+# (3 min propagation_delay for deSEC, then Let's Encrypt's checks).
+- name: Wait for the certificate and the AIO interface
+  ansible.builtin.command:
+    argv:
+      - curl
+      - -sS
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - --resolve
+      - "{{ nextcloud_home_domain }}:{{ nextcloud_home_aio_interface_public_port }}:127.0.0.1"
+      - "https://{{ nextcloud_home_domain }}:{{ nextcloud_home_aio_interface_public_port }}/"
+  register: nextcloud_home_check
+  until: nextcloud_home_check.stdout in ['200', '302']
+  retries: 50
+  delay: 10
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Result
+  ansible.builtin.debug:
+    msg:
+      - "{{ 'OK: valid certificate, AIO interface answers (HTTP ' ~ nextcloud_home_check.stdout ~ ').'
+          if nextcloud_home_check.stdout | default('') in ['200', '302']
+          else 'NOT READY: no valid certificate or no answer yet. Look at: sudo docker logs caddy' }}"
+      - "DNS records at your registrar, if not added yet:"
+      - "  A Record   host '{{ nextcloud_home_dns_host }}'   value {{ nextcloud_home_lan_ip }}"
+      - "  CNAME      host '_acme-challenge.{{ nextcloud_home_dns_host }}'   value _acme-challenge.{{ nextcloud_home_desec_domain }}."
+      - "Next: open https://{{ nextcloud_home_domain }}:{{ nextcloud_home_aio_interface_public_port }} from an allowed device"
+      - "      (on the laptop itself also https://localhost:{{ nextcloud_home_aio_interface_port }}, self-signed)."
+      - "{{ 'Lid setting: takes effect after the next reboot.' if nextcloud_home_logind is changed else 'Lid setting: unchanged.' }}"
+  vars:
+    nextcloud_home_dns_host: "{{ nextcloud_home_domain | regex_replace('\\..*$', '') }}"
+  when: not ansible_check_mode

@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+# Nextcloud AIO master container, from AIO's official compose.yaml, adapted for a reverse proxy
+# on the same host (AIO reverse-proxy.md):
+#  - ports 80 and 8443 removed (Caddy does HTTPS); the AIO interface (8080) only on 127.0.0.1,
+#    reached through Caddy at https://{{ nextcloud_home_domain }}:{{ nextcloud_home_aio_interface_public_port }}
+#  - APACHE_PORT/APACHE_IP_BINDING: Nextcloud's Apache only on 127.0.0.1:{{ nextcloud_home_aio_apache_port }}
+#  - SKIP_DOMAIN_VALIDATION: the docs' setting for the DNS challenge (no port is open to the internet)
+# Do not rename the project, container or volume: AIO's updates and backups depend on these names.
+name: nextcloud-aio
+services:
+  nextcloud-aio-mastercontainer:
+    image: {{ nextcloud_home_aio_image }}
+    init: true
+    restart: always
+    container_name: nextcloud-aio-mastercontainer
+    volumes:
+      - nextcloud_aio_mastercontainer:/mnt/docker-aio-config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:{{ nextcloud_home_aio_interface_port }}:8080"
+    environment:
+      APACHE_PORT: "{{ nextcloud_home_aio_apache_port }}"
+      APACHE_IP_BINDING: "127.0.0.1"
+      SKIP_DOMAIN_VALIDATION: "true"
+
+volumes:
+  nextcloud_aio_mastercontainer:
+    name: nextcloud_aio_mastercontainer

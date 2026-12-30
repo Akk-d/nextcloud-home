@@ -1,0 +1,29 @@
+---
+- name: Create the AIO directory
+  ansible.builtin.file:
+    path: "{{ nextcloud_home_aio_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Write the AIO compose file
+  ansible.builtin.template:
+    src: aio-compose.yml.j2
+    dest: "{{ nextcloud_home_aio_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: nextcloud_home_aio_compose
+
+# Only the master container is managed here. AIO creates and updates its own sibling containers
+# (nextcloud-aio-*) in the same compose project; remove_orphans stays off so they are never touched.
+- name: Start the AIO master container
+  community.docker.docker_compose_v2:
+    project_src: "{{ nextcloud_home_aio_dir }}"
+    state: present
+    pull: missing
+    remove_orphans: false
+    wait: true
+    wait_timeout: 180
+  when: not (ansible_check_mode and nextcloud_home_aio_compose is changed)

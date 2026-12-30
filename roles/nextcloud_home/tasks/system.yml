@@ -1,0 +1,51 @@
+---
+- name: Install curl and automatic security updates
+  ansible.builtin.apt:
+    name:
+      - curl
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Ubuntu's standard switch for unattended-upgrades (security updates, daily).
+- name: Turn on automatic security updates
+  ansible.builtin.copy:
+    src: 20auto-upgrades
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Keep the laptop running with the lid closed
+  when: nextcloud_home_keep_awake | bool
+  block:
+    - name: Create the logind drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/logind.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Not applied now on purpose: restarting systemd-logind can log out the desktop session.
+    # It takes effect at the next reboot.
+    - name: Ignore the lid switch
+      ansible.builtin.copy:
+        src: logind-lid.conf
+        dest: /etc/systemd/logind.conf.d/50-nextcloud-lid.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: nextcloud_home_logind
+
+    # Debian/Ubuntu's documented way to disable suspend and hibernation.
+    - name: Never sleep or hibernate
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        masked: true
+      loop:
+        - sleep.target
+        - suspend.target
+        - hibernate.target
+        - hybrid-sleep.target

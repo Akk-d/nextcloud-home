@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+# Caddy: HTTPS for Nextcloud AIO on the home network. Host networking, as AIO's docs recommend
+# for a reverse proxy on the same host (it then reaches AIO on 127.0.0.1, and sees the real
+# address of each device for the allow list).
+services:
+  caddy:
+    build:
+      context: .
+      args:
+        CADDY_VERSION: "{{ nextcloud_home_caddy_version }}"
+        DESEC_VERSION: "{{ nextcloud_home_caddy_desec_version }}"
+    image: local/caddy-desec:{{ nextcloud_home_caddy_version }}-desec-{{ nextcloud_home_caddy_desec_version }}
+    container_name: caddy
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    volumes:
+      - ./conf:/etc/caddy:ro
+      - ./data:/data
+      - ./config:/config
+    mem_limit: {{ nextcloud_home_caddy_mem_limit }}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

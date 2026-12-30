@@ -1,0 +1,43 @@
+# {{ ansible_managed }}
+# Nextcloud AIO behind Caddy, home network only (AIO reverse-proxy.md: "Caddy with ACME DNS-challenge"
+# and "Optional: get a valid certificate for the AIO interface").
+# Certificate: Let's Encrypt DNS check. _acme-challenge.{{ nextcloud_home_domain }} is a CNAME at Namecheap
+# to _acme-challenge.{{ nextcloud_home_desec_domain }}, where Caddy writes the proof note with the deSEC token.
+
+(home_only) {
+	# Allow list: your devices, the laptop itself and AIO's containers. Everyone else: 403.
+	@not_allowed not remote_ip {{ (nextcloud_home_allowed_clients + [nextcloud_home_lan_ip] + nextcloud_home_internal_clients) | unique | join(' ') }}
+	respond @not_allowed "This device is not on the Nextcloud allow list." 403
+}
+
+(home_tls) {
+	tls {
+		dns desec {
+			token {env.DESEC_TOKEN}
+		}
+		dns_challenge_override_domain _acme-challenge.{{ nextcloud_home_desec_domain }}
+		# deSEC copies a new record to its anycast servers worldwide with a delay; without a wait,
+		# Let's Encrypt's secondary (remote) validation can get NXDOMAIN (seen 2026-12-30).
+		propagation_delay {{ nextcloud_home_acme_propagation_delay }}
+	}
+}
+
+# Nextcloud
+https://{{ nextcloud_home_domain }}:443 {
+	import home_only
+	import home_tls
+	reverse_proxy 127.0.0.1:{{ nextcloud_home_aio_apache_port }}
+}
+
+# AIO interface (start/stop, updates, backups)
+https://{{ nextcloud_home_domain }}:{{ nextcloud_home_aio_interface_public_port }} {
+	import home_only
+	import home_tls
+	reverse_proxy https://127.0.0.1:{{ nextcloud_home_aio_interface_port }} {
+		header_up Host {host}
+		transport http {
+			# AIO's own self-signed certificate, on the laptop's loopback only.
+			tls_insecure_skip_verify
+		}
+	}
+}

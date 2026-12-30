@@ -1,0 +1,21 @@
+---
+# The role never formats a drive. Format it once yourself (README "USB backup drive").
+# nofail: the laptop still boots without the drive; AIO's backup then fails and says so.
+- name: Mount the USB backup drive
+  when: nextcloud_home_backup_uuid | length > 0
+  block:
+    - name: Create the mount point
+      ansible.builtin.file:
+        path: "{{ nextcloud_home_backup_path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Mount the drive now and at every boot
+      ansible.posix.mount:
+        path: "{{ nextcloud_home_backup_path }}"
+        src: "UUID={{ nextcloud_home_backup_uuid }}"
+        fstype: "{{ nextcloud_home_backup_fstype }}"
+        opts: defaults,nofail,x-systemd.device-timeout=10s
+        state: mounted

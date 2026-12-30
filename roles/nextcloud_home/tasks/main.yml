@@ -1,0 +1,34 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['architecture'] in ['x86_64', 'aarch64']
+      - nextcloud_home_domain | length > 0
+      - nextcloud_home_desec_domain is match('^[a-z0-9.-]+\.[a-z]{2,}$')
+      - nextcloud_home_allowed_clients | length > 0
+      - nextcloud_home_lan_ip | length > 0
+    fail_msg: >-
+      Needs Ubuntu/Lubuntu on x86_64 or arm64, and in host_vars/nextcloud-laptop.yml:
+      nextcloud_home_desec_domain (your deSEC name, e.g. acme.example.com) and at least one
+      address in nextcloud_home_allowed_clients. See README.md.
+    quiet: true
+
+- name: Laptop settings
+  ansible.builtin.import_tasks: system.yml
+
+- name: USB backup drive
+  ansible.builtin.import_tasks: backup_drive.yml
+
+- name: Caddy (HTTPS, certificate, allow list)
+  ansible.builtin.import_tasks: caddy.yml
+
+- name: Nextcloud AIO master container
+  ansible.builtin.import_tasks: aio.yml
+
+# Apply a changed Caddyfile (reload handler) before checking the certificate.
+- name: Apply pending Caddy changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Check that it works
+  ansible.builtin.import_tasks: verify.yml

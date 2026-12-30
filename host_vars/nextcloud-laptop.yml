@@ -1,0 +1,18 @@
+---
+# Settings for the Nextcloud laptop. Fill these in (README step 5), then run site.yml.
+# No secrets here: the deSEC token is asked for on the first run and stays on the laptop.
+
+nextcloud_home_domain: cloud.example.com
+
+# Your deSEC zone (README step 2), e.g. acme.example.com
+nextcloud_home_desec_domain: ""
+
+# Fixed home addresses of YOUR devices (router DHCP reservations, README step 3).
+# Only these may open Nextcloud. Example:
+#   - 192.168.1.20   # iPhone
+#   - 192.168.1.21   # Android
+#   - 192.168.1.30   # MacBook
+nextcloud_home_allowed_clients: []
+
+# USB backup drive UUID from 'lsblk -f' (README step 4). Leave empty until the drive is ready.
+nextcloud_home_backup_uuid: ""

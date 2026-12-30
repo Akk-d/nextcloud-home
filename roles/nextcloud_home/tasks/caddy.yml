@@ -1,0 +1,114 @@
+---
+- name: Create the secrets directory
+  ansible.builtin.file:
+    path: "{{ nextcloud_home_secrets_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Look for the saved deSEC token
+  ansible.builtin.stat:
+    path: "{{ nextcloud_home_secrets_dir }}/desec_token"
+  register: nextcloud_home_token_file
+
+- name: Ask for the deSEC token (first run only, input hidden)
+  ansible.builtin.pause:
+    prompt: "Paste your deSEC token (from desec.io > Token Management), then press Enter"
+    echo: false
+  register: nextcloud_home_token_prompt
+  when:
+    - not nextcloud_home_token_file.stat.exists
+    - nextcloud_home_desec_token | length == 0
+  no_log: true
+
+- name: Save the deSEC token on the laptop
+  ansible.builtin.copy:
+    content: "{{ nextcloud_home_desec_token if nextcloud_home_desec_token | length > 0 else nextcloud_home_token_prompt.user_input | trim }}"
+    dest: "{{ nextcloud_home_secrets_dir }}/desec_token"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not nextcloud_home_token_file.stat.exists or nextcloud_home_desec_token | length > 0
+  no_log: true
+
+- name: Read the deSEC token
+  ansible.builtin.slurp:
+    src: "{{ nextcloud_home_secrets_dir }}/desec_token"
+  register: nextcloud_home_token_raw
+  no_log: true
+  # In check mode a new token file is not really written.
+  failed_when: false
+
+- name: Check the deSEC token
+  ansible.builtin.assert:
+    that:
+      - (nextcloud_home_token_raw.content | default('') | b64decode | trim | length) >= 20
+    fail_msg: >-
+      The saved deSEC token is missing or too short. Delete
+      {{ nextcloud_home_secrets_dir }}/desec_token and run again to be asked for it.
+    quiet: true
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Create Caddy directories
+  ansible.builtin.file:
+    path: "{{ nextcloud_home_caddy_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop: ["", conf, data, config]
+
+- name: Write Caddy's .env (deSEC token)
+  ansible.builtin.copy:
+    content: "DESEC_TOKEN={{ nextcloud_home_token_raw.content | default('') | b64decode | trim }}\n"
+    dest: "{{ nextcloud_home_caddy_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Write Caddy's .env.example
+  ansible.builtin.copy:
+    src: caddy.env.example
+    dest: "{{ nextcloud_home_caddy_dir }}/.env.example"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write Caddy's Dockerfile (Caddy + deSEC module)
+  ansible.builtin.copy:
+    src: caddy.Dockerfile
+    dest: "{{ nextcloud_home_caddy_dir }}/Dockerfile"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write the Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: "{{ nextcloud_home_caddy_dir }}/conf/Caddyfile"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload caddy
+
+- name: Write Caddy's compose file
+  ansible.builtin.template:
+    src: caddy-compose.yml.j2
+    dest: "{{ nextcloud_home_caddy_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: nextcloud_home_caddy_compose
+
+# Builds the image once per version pair (a few minutes the first time); later runs reuse it.
+- name: Build and start Caddy
+  community.docker.docker_compose_v2:
+    project_src: "{{ nextcloud_home_caddy_dir }}"
+    state: present
+    build: policy
+    wait: true
+    wait_timeout: 120
+  when: not (ansible_check_mode and nextcloud_home_caddy_compose is changed)

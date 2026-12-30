@@ -1,0 +1,4 @@
+*.retry
+.vault_pass*
+*.env
+!roles/nextcloud_home/files/caddy.env.example

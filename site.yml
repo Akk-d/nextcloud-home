@@ -1,0 +1,25 @@
+---
+# Nextcloud AIO on the laptop at home, home network only. Guide: README.md (this folder).
+#   ansible-galaxy collection install -r requirements.yml
+#   ansible-playbook site.yml -K
+- name: Nextcloud laptop at home
+  hosts: nextcloud_home
+  become: true
+  pre_tasks:
+    - name: Read installed packages
+      ansible.builtin.package_facts:
+
+    # Docker's install guide: remove these before installing Docker Engine. Not done automatically.
+    - name: Stop if Ubuntu's own Docker packages are installed
+      ansible.builtin.assert:
+        that: >-
+          ansible_facts.packages.keys() | intersect(['docker.io', 'docker-compose', 'docker-compose-v2',
+          'docker-doc', 'podman-docker', 'containerd', 'runc']) | length == 0
+        fail_msg: >-
+          Ubuntu's own Docker packages are installed. Remove them first (README "If Docker is already installed").
+        quiet: true
+  roles:
+    - role: docker
+      tags: [docker]
+    - role: nextcloud_home
+      tags: [nextcloud_home]

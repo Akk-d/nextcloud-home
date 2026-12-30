@@ -1,0 +1,8 @@
+---
+# Only well-known collections from the Ansible project itself.
+# Install: ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: ansible.posix
+    version: ">=1.6.0"
+  - name: community.docker
+    version: ">=4.0.0"

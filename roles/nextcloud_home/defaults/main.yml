@@ -1,0 +1,64 @@
+---
+# Nextcloud AIO on a laptop at home, reachable ONLY on the home network at https://<domain>.
+# Runs on the home computer itself (ansible_connection: local). Guide: README.md.
+#
+# How it fits together:
+#   devices on home Wi-Fi --https--> Caddy (host network, :443 Nextcloud, :8443 AIO interface)
+#     allow list: only nextcloud_home_allowed_clients (+ the laptop itself and AIO's containers)
+#   Caddy --> 127.0.0.1:11000 (AIO's Apache)  and  https://127.0.0.1:8080 (AIO interface)
+#   Certificate: Let's Encrypt DNS check; the proof note is written at deSEC
+#   (_acme-challenge.<domain> is a CNAME at Namecheap -> _acme-challenge.<desec_domain>).
+#   Nothing is opened to the internet; no port forwarding.
+
+# --- What you set (host_vars/nextcloud-laptop.yml) ---
+nextcloud_home_domain: cloud.example.com
+# Your deSEC zone, e.g. acme.example.com (subdomain delegated to deSEC) or a free <name>.dedyn.io.
+nextcloud_home_desec_domain: ""
+# Fixed home addresses (router DHCP reservations) of the devices allowed to use Nextcloud.
+# Single addresses or ranges (CIDR). Everything else gets "403 Forbidden".
+nextcloud_home_allowed_clients: []
+# UUID of the ext4 USB backup drive (lsblk -f). Empty = the role doesn't touch fstab.
+nextcloud_home_backup_uuid: ""
+
+# --- Usually left as they are ---
+# The laptop's home address, used for the allow list and the DNS record shown at the end.
+nextcloud_home_lan_ip: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+# Always allowed: the laptop itself and AIO's own containers (Docker networks in 172.16.0.0/12),
+# which reach Nextcloud through the domain (push notifications, Talk, Office).
+nextcloud_home_internal_clients:
+  - 127.0.0.1/8
+  - ::1
+  - 172.16.0.0/12
+
+# deSEC token: asked once (hidden) on the first run and kept on the laptop only, 0600.
+# Never in git. Set this only to pass it non-interactively (-e @file).
+nextcloud_home_desec_token: ""
+nextcloud_home_secrets_dir: /opt/stacks/secrets/nextcloud_home  # root-only (0700)
+
+# Caddy with the deSEC DNS module, built on the laptop with xcaddy (Caddy's documented way to
+# add modules; AIO's reverse-proxy.md "Caddy with ACME DNS-challenge").
+# Versions: https://github.com/caddyserver/caddy/releases, https://github.com/caddy-dns/desec/tags
+nextcloud_home_caddy_version: 2.11.9
+nextcloud_home_caddy_desec_version: v1.1.1
+nextcloud_home_caddy_dir: /opt/stacks/caddy
+nextcloud_home_caddy_mem_limit: 256m
+# Wait after writing the proof note at deSEC before Let's Encrypt checks it (Caddy tls
+# propagation_delay). deSEC users report needing minutes, not seconds.
+nextcloud_home_acme_propagation_delay: 3m
+
+# Nextcloud AIO master container, as in AIO's compose.yaml. AIO documents only the 'latest' tag
+# and updates itself and its sibling containers (AIO interface, or the daily backup job).
+# The container and volume names must not change (AIO updates and backups depend on them).
+nextcloud_home_aio_image: ghcr.io/nextcloud-releases/all-in-one:latest
+nextcloud_home_aio_dir: /opt/stacks/nextcloud-aio
+nextcloud_home_aio_apache_port: 11000
+nextcloud_home_aio_interface_port: 8080
+# Port of the AIO interface through Caddy (valid certificate): https://<domain>:8443
+nextcloud_home_aio_interface_public_port: 8443
+
+# USB backup drive, mounted for AIO's Borg backup (backup location in the AIO interface).
+nextcloud_home_backup_path: /mnt/backup
+nextcloud_home_backup_fstype: ext4
+
+# Keep the laptop running: ignore the lid, never sleep or hibernate.
+nextcloud_home_keep_awake: true
